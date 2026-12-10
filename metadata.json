@@ -1,0 +1,6 @@
+{
+  "name": "FINDORA",
+  "description": "Global AI-powered Lost & Found platform that reconnects people with lost belongings through multimodal analysis, intelligent matching, and private ownership verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

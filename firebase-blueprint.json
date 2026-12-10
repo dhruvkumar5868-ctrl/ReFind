@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "Report": {
+      "title": "Report",
+      "description": "Public non-PII lost or found item report for global discovery and matching.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["lost", "found"] },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "publicDescription": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "visibleCharacteristics": { "type": "array", "description": "Up to 10 visible tags." },
+        "imageUrl": { "type": "string", "maxLength": 2000 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "reporterDisplayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["open", "matched", "verifying", "recovered", "closed"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "type",
+        "itemName",
+        "category",
+        "publicDescription",
+        "visibleCharacteristics",
+        "date",
+        "location",
+        "reporterDisplayName",
+        "status",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReportPrivateDetails": {
+      "title": "ReportPrivateDetails",
+      "description": "Isolated PII and hidden identifying characteristics kept strictly private from public discovery.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "privateContact": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "hiddenIdentifyingDetails": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reportId",
+        "ownerUid",
+        "privateContact",
+        "hiddenIdentifyingDetails",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "AI-evaluated potential correspondence between a lost report and a found report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lostReportId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "foundReportId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantUids": { "type": "array" },
+        "overallScore": { "type": "number" },
+        "confidenceLevel": { "type": "string", "enum": ["high", "medium", "low"] },
+        "matchingCharacteristics": { "type": "array" },
+        "differences": { "type": "array" },
+        "explanation": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["detected", "verification_pending", "verified", "recovery_arranged", "returned", "dismissed"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "lostReportId",
+        "foundReportId",
+        "participantUids",
+        "overallScore",
+        "confidenceLevel",
+        "matchingCharacteristics",
+        "differences",
+        "explanation",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VerificationSession": {
+      "title": "VerificationSession",
+      "description": "Private ownership challenge and evaluation record for a potential match.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimantUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "finderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questions": { "type": "array" },
+        "claimantAnswers": { "type": "array" },
+        "score": { "type": "number" },
+        "aiEvaluationSummary": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["pending_answers", "under_review", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "matchId",
+        "claimantUid",
+        "finderUid",
+        "questions",
+        "claimantAnswers",
+        "score",
+        "aiEvaluationSummary",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification for match detection, verification, and recovery milestones.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "match_detected",
+            "verification_requested",
+            "verification_updated",
+            "recovery_arranged",
+            "item_returned"
+          ]
+        },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "matchId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "recipientUid",
+        "type",
+        "title",
+        "message",
+        "matchId",
+        "read",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecoveryRecord": {
+      "title": "RecoveryRecord",
+      "description": "Traceable recovery workflow record requiring human confirmation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimantUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "finderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "match_detected",
+            "owner_verification_pending",
+            "verification_completed",
+            "recovery_arranged",
+            "successfully_returned"
+          ]
+        },
+        "handoffNotes": { "type": "string", "maxLength": 1000 },
+        "claimantConfirmed": { "type": "boolean" },
+        "finderConfirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "matchId",
+        "claimantUid",
+        "finderUid",
+        "status",
+        "handoffNotes",
+        "claimantConfirmed",
+        "finderConfirmed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Public lost and found reports without private contact info or hidden clues."
+    },
+    "/reports/{reportId}/private/{detailId}": {
+      "schema": { "$ref": "#/entities/ReportPrivateDetails" },
+      "description": "Owner-isolated private contact details and hidden identifying clues."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Potential match records scoped to the two participating report owners."
+    },
+    "/verification_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/VerificationSession" },
+      "description": "Private verification sessions accessible only to claimant, finder, or admin."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Private user notifications scoped strictly by recipientUid."
+    },
+    "/recovery_records/{recordId}": {
+      "schema": { "$ref": "#/entities/RecoveryRecord" },
+      "description": "Recovery tracking state requiring explicit human confirmation."
+    }
+  }
+}

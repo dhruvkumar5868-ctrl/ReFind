@@ -1,0 +1,439 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'dhruv.kumar5868@gmail.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'id', 'type', 'itemName', 'category', 'publicDescription',
+          'visibleCharacteristics', 'imageUrl', 'date', 'location',
+          'reporterDisplayName', 'status', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'itemName', 'category', 'publicDescription',
+          'visibleCharacteristics', 'imageUrl', 'date', 'location',
+          'reporterDisplayName', 'status', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.type in ['lost', 'found']
+        && isValidString(data.itemName, 2, 120)
+        && isValidString(data.category, 2, 60)
+        && isValidString(data.publicDescription, 10, 1500)
+        && data.visibleCharacteristics is list
+        && data.visibleCharacteristics.size() <= 10
+        && (data.visibleCharacteristics.size() == 0 || isValidString(data.visibleCharacteristics[0], 1, 80))
+        && isValidString(data.imageUrl, 0, 2000)
+        && isValidString(data.date, 8, 20)
+        && isValidString(data.location, 2, 160)
+        && isValidString(data.reporterDisplayName, 1, 80)
+        && data.status in ['open', 'matched', 'verifying', 'recovered', 'closed']
+        && isValidId(data.ownerUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateDetails(data, reportId) {
+      return data.keys().hasAll([
+          'reportId', 'ownerUid', 'privateContact', 'hiddenIdentifyingDetails',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'ownerUid', 'privateContact', 'hiddenIdentifyingDetails',
+          'createdAt', 'updatedAt'
+        ])
+        && data.reportId == reportId
+        && isValidId(data.ownerUid)
+        && isValidString(data.privateContact, 3, 200)
+        && isValidString(data.hiddenIdentifyingDetails, 3, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll([
+          'id', 'lostReportId', 'foundReportId', 'participantUids',
+          'overallScore', 'confidenceLevel', 'matchingCharacteristics',
+          'differences', 'explanation', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'lostReportId', 'foundReportId', 'participantUids',
+          'overallScore', 'confidenceLevel', 'matchingCharacteristics',
+          'differences', 'explanation', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.lostReportId)
+        && isValidId(data.foundReportId)
+        && data.participantUids is list
+        && data.participantUids.size() == 2
+        && isValidId(data.participantUids[0])
+        && isValidId(data.participantUids[1])
+        && (data.overallScore is int || data.overallScore is float)
+        && data.overallScore >= 0 && data.overallScore <= 100
+        && data.confidenceLevel in ['high', 'medium', 'low']
+        && data.matchingCharacteristics is list
+        && data.matchingCharacteristics.size() <= 15
+        && (data.matchingCharacteristics.size() == 0 || isValidString(data.matchingCharacteristics[0], 1, 160))
+        && data.differences is list
+        && data.differences.size() <= 15
+        && (data.differences.size() == 0 || isValidString(data.differences[0], 1, 160))
+        && isValidString(data.explanation, 5, 2000)
+        && data.status in ['detected', 'verification_pending', 'verified', 'recovery_arranged', 'returned', 'dismissed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVerificationSession(data) {
+      return data.keys().hasAll([
+          'id', 'matchId', 'claimantUid', 'finderUid', 'questions',
+          'claimantAnswers', 'score', 'aiEvaluationSummary', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'matchId', 'claimantUid', 'finderUid', 'questions',
+          'claimantAnswers', 'score', 'aiEvaluationSummary', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.matchId)
+        && isValidId(data.claimantUid)
+        && isValidId(data.finderUid)
+        && data.questions is list
+        && data.questions.size() <= 5
+        && (data.questions.size() == 0 || isValidString(data.questions[0], 3, 300))
+        && data.claimantAnswers is list
+        && data.claimantAnswers.size() <= 5
+        && (data.claimantAnswers.size() == 0 || isValidString(data.claimantAnswers[0], 1, 500))
+        && (data.score is int || data.score is float)
+        && data.score >= 0 && data.score <= 100
+        && isValidString(data.aiEvaluationSummary, 0, 1500)
+        && data.status in ['pending_answers', 'under_review', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'recipientUid', 'type', 'title', 'message',
+          'matchId', 'read', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'recipientUid', 'type', 'title', 'message',
+          'matchId', 'read', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.recipientUid)
+        && data.type in ['match_detected', 'verification_requested', 'verification_updated', 'recovery_arranged', 'item_returned']
+        && isValidString(data.title, 2, 160)
+        && isValidString(data.message, 2, 500)
+        && isValidId(data.matchId)
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecoveryRecord(data) {
+      return data.keys().hasAll([
+          'id', 'matchId', 'claimantUid', 'finderUid', 'status',
+          'handoffNotes', 'claimantConfirmed', 'finderConfirmed',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'matchId', 'claimantUid', 'finderUid', 'status',
+          'handoffNotes', 'claimantConfirmed', 'finderConfirmed',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.matchId)
+        && isValidId(data.claimantUid)
+        && isValidId(data.finderUid)
+        && data.status in [
+          'match_detected',
+          'owner_verification_pending',
+          'verification_completed',
+          'recovery_arranged',
+          'successfully_returned'
+        ]
+        && isValidString(data.handoffNotes, 0, 1000)
+        && data.claimantConfirmed is bool
+        && data.finderConfirmed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Health check document for client startup verification
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Public non-PII discovery reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId);
+      allow list: if resource.data.status in ['open', 'matched', 'verifying', 'recovered'];
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().id == reportId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'closed'
+        && (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'itemName', 'publicDescription', 'visibleCharacteristics', 'location', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() || (isVerifiedUser() && isValidId(reportId) && existing().ownerUid == request.auth.uid);
+
+      // Isolated private contact details & hidden verification clues
+      match /private/{detailId} {
+        allow get: if isVerifiedUser()
+          && isValidId(reportId)
+          && detailId == 'details'
+          && (
+            isAdmin() ||
+            get(/databases/$(database)/documents/reports/$(reportId)).data.ownerUid == request.auth.uid
+          );
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(reportId)
+          && detailId == 'details'
+          && isValidPrivateDetails(incoming(), reportId)
+          && incoming().ownerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/reports/$(reportId))
+          && get(/databases/$(database)/documents/reports/$(reportId)).data.ownerUid == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(reportId)
+          && detailId == 'details'
+          && isValidPrivateDetails(incoming(), reportId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              get(/databases/$(database)/documents/reports/$(reportId)).data.ownerUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'privateContact', 'hiddenIdentifyingDetails', 'updatedAt'
+              ])
+            )
+          );
+      }
+    }
+
+    // Matches scoped strictly to the two report owners
+    match /matches/{matchId} {
+      allow get: if isVerifiedUser()
+        && isValidId(matchId)
+        && (isAdmin() || request.auth.uid in existing().participantUids);
+      allow list: if isVerifiedUser()
+        && (isAdmin() || request.auth.uid in resource.data.participantUids);
+      allow create: if isVerifiedUser()
+        && isValidId(matchId)
+        && isValidMatch(incoming())
+        && incoming().id == matchId
+        && request.auth.uid in incoming().participantUids
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/reports/$(incoming().lostReportId))
+        && exists(/databases/$(database)/documents/reports/$(incoming().foundReportId))
+        && get(/databases/$(database)/documents/reports/$(incoming().lostReportId)).data.ownerUid in incoming().participantUids
+        && get(/databases/$(database)/documents/reports/$(incoming().foundReportId)).data.ownerUid in incoming().participantUids;
+      allow update: if isVerifiedUser()
+        && isValidId(matchId)
+        && isValidMatch(incoming())
+        && incoming().id == existing().id
+        && incoming().lostReportId == existing().lostReportId
+        && incoming().foundReportId == existing().foundReportId
+        && incoming().participantUids == existing().participantUids
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'returned'
+            && request.auth.uid in existing().participantUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+    }
+
+    // Verification sessions scoped strictly to claimant & finder
+    match /verification_sessions/{sessionId} {
+      allow get: if isVerifiedUser()
+        && isValidId(sessionId)
+        && (
+          isAdmin() ||
+          existing().claimantUid == request.auth.uid ||
+          existing().finderUid == request.auth.uid
+        );
+      allow list: if isVerifiedUser()
+        && (
+          isAdmin() ||
+          resource.data.claimantUid == request.auth.uid ||
+          resource.data.finderUid == request.auth.uid
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidVerificationSession(incoming())
+        && incoming().id == sessionId
+        && (incoming().claimantUid == request.auth.uid || incoming().finderUid == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/matches/$(incoming().matchId))
+        && incoming().claimantUid in get(/databases/$(database)/documents/matches/$(incoming().matchId)).data.participantUids
+        && incoming().finderUid in get(/databases/$(database)/documents/matches/$(incoming().matchId)).data.participantUids;
+      allow update: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidVerificationSession(incoming())
+        && incoming().id == existing().id
+        && incoming().matchId == existing().matchId
+        && incoming().claimantUid == existing().claimantUid
+        && incoming().finderUid == existing().finderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'approved'
+            && (
+              (existing().claimantUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'claimantAnswers', 'score', 'aiEvaluationSummary', 'status', 'updatedAt'
+                ])) ||
+              (existing().finderUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+            )
+          )
+        );
+    }
+
+    // Notifications scoped strictly by recipientUid
+    match /notifications/{notificationId} {
+      allow get: if isVerifiedUser()
+        && isValidId(notificationId)
+        && (isAdmin() || existing().recipientUid == request.auth.uid);
+      allow list: if isVerifiedUser()
+        && (isAdmin() || resource.data.recipientUid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().id == notificationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/matches/$(incoming().matchId))
+        && (
+          isAdmin() ||
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(incoming().matchId)).data.participantUids
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().recipientUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']))
+        );
+    }
+
+    // Recovery tracking records requiring human confirmation
+    match /recovery_records/{recordId} {
+      allow get: if isVerifiedUser()
+        && isValidId(recordId)
+        && (
+          isAdmin() ||
+          existing().claimantUid == request.auth.uid ||
+          existing().finderUid == request.auth.uid
+        );
+      allow list: if isVerifiedUser()
+        && (
+          isAdmin() ||
+          resource.data.claimantUid == request.auth.uid ||
+          resource.data.finderUid == request.auth.uid
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidRecoveryRecord(incoming())
+        && incoming().id == recordId
+        && (incoming().claimantUid == request.auth.uid || incoming().finderUid == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/matches/$(incoming().matchId))
+        && incoming().claimantUid in get(/databases/$(database)/documents/matches/$(incoming().matchId)).data.participantUids
+        && incoming().finderUid in get(/databases/$(database)/documents/matches/$(incoming().matchId)).data.participantUids;
+      allow update: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidRecoveryRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().matchId == existing().matchId
+        && incoming().claimantUid == existing().claimantUid
+        && incoming().finderUid == existing().finderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'successfully_returned'
+            && (
+              (existing().claimantUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['claimantConfirmed', 'handoffNotes', 'status', 'updatedAt'])) ||
+              (existing().finderUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['finderConfirmed', 'handoffNotes', 'status', 'updatedAt']))
+            )
+          )
+        );
+    }
+  }
+}
